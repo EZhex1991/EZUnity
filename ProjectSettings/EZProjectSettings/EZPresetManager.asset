@@ -1,0 +1,41 @@
+{
+    "MonoBehaviour": {
+        "m_Enabled": true,
+        "m_EditorHideFlags": 0,
+        "m_Name": "",
+        "m_EditorClassIdentifier": "",
+        "m_ModelImporterPresetRules": [
+            {
+                "m_Preset": {
+                    "instanceID": 0
+                },
+                "m_Folder": {
+                    "instanceID": 0
+                },
+                "m_IncludeSubfolders": false
+            }
+        ],
+        "m_TextureImporterPresetRules": [
+            {
+                "m_Preset": {
+                    "instanceID": 0
+                },
+                "m_Folder": {
+                    "instanceID": 0
+                },
+                "m_IncludeSubfolders": false
+            }
+        ],
+        "m_AudioImporterPresetRules": [
+            {
+                "m_Preset": {
+                    "instanceID": 0
+                },
+                "m_Folder": {
+                    "instanceID": 0
+                },
+                "m_IncludeSubfolders": false
+            }
+        ]
+    }
+}

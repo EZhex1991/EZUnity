@@ -14,24 +14,15 @@
 [Ll]ogs/
 [Bb]uild/
 [Bb]uilds/
-ProjectSettings/UPRSettings.asset
-ProjectSettings/EZhex1991/EZScriptSettings.asset
+[Uu]serSettings/
+EZScreenshots/
 
 # Assets
 Assets/_Temp*
-Assets/EZhex1991/EZAnimation
-Assets/EZhex1991/EZAnimation.meta
-Assets/EZhex1991/EZAssetGenerator
-Assets/EZhex1991/EZAssetGenerator.meta
-Assets/EZhex1991/EZPostProcessing
-Assets/EZhex1991/EZPostProcessing.meta
-Assets/EZhex1991/EZSoftBone
-Assets/EZhex1991/EZSoftBone.meta
 Assets/AssetStoreTools
 Assets/AssetStoreTools.meta
 Assets/StreamingAssets/
 Assets/StreamingAssets.meta
-EZScreenshots/
 
 # Windows image file caches
 Thumbs.db

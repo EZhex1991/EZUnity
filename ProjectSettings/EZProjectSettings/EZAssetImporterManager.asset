@@ -10,7 +10,26 @@
             "resampleCurves": false,
             "animationCompression": 0
         },
-        "m_ModelImporters": [],
+        "m_ModelImporters": [
+            {
+                "m_Preset": {
+                    "instanceID": 0
+                },
+                "m_Association": {
+                    "instanceID": 0
+                },
+                "m_Recursive": false
+            },
+            {
+                "m_Preset": {
+                    "instanceID": 0
+                },
+                "m_Association": {
+                    "instanceID": 0
+                },
+                "m_Recursive": false
+            }
+        ],
         "m_EnableDefaultTextureImporterOverrides": false,
         "m_DefaultTextureImporterOverrides": {
             "alphaIsTransparency": true,
