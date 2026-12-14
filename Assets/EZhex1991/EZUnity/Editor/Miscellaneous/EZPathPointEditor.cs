@@ -45,7 +45,7 @@ namespace EZhex1991.EZUnity
             Handles.matrix = pathPoint.transform.localToWorldMatrix;
 
             Handles.color = Color.green;
-            Vector3 startTangent = Handles.FreeMoveHandle(pathPoint.startTangent, Quaternion.identity, HandleUtility.GetHandleSize(pathPoint.startTangent) * 0.15f, Vector3.zero, Handles.SphereHandleCap);
+            Vector3 startTangent = Handles.FreeMoveHandle(pathPoint.startTangent, HandleUtility.GetHandleSize(pathPoint.startTangent) * 0.15f, Vector3.zero, Handles.SphereHandleCap);
             if (startTangent != pathPoint.startTangent)
             {
                 Undo.RegisterCompleteObjectUndo(pathPoint, "Change StartTangent");
@@ -56,7 +56,7 @@ namespace EZhex1991.EZUnity
             Handles.DrawDottedLine(Vector3.zero, pathPoint.startTangent, 1);
 
             Handles.color = Color.red;
-            Vector3 endTangent = Handles.FreeMoveHandle(pathPoint.endTangent, Quaternion.identity, HandleUtility.GetHandleSize(pathPoint.endTangent) * 0.15f, Vector3.zero, Handles.SphereHandleCap);
+            Vector3 endTangent = Handles.FreeMoveHandle(pathPoint.endTangent, HandleUtility.GetHandleSize(pathPoint.endTangent) * 0.15f, Vector3.zero, Handles.SphereHandleCap);
             if (endTangent != pathPoint.endTangent)
             {
                 Undo.RegisterCompleteObjectUndo(pathPoint, "Change EndTangent");
