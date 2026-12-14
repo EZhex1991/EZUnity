@@ -20,7 +20,7 @@ EZUnity 本身不作为独立程序集或 Package 发布，项目可以按需直
 | [EZPostProcessing](https://github.com/EZhex1991/EZPostProcessing) | 基于 Unity Post-Processing Stack 的 Color、Depth、Distortion 和 Glow 自定义后处理效果。 |
 | [XLuaExtension](https://github.com/EZhex1991/XLuaExtension) | 基于腾讯 XLua 的非官方示例和扩展工具 |
 
-Assets下的Samples保留用于示例调整和发布，示例来源和版本记录见 [`Assets/Samples/README.md`](Assets/Samples/README.md)。
+`Assets/Samples` 下的示例是指向各本地 Package `Samples~` 的目录链接（Junction），在开发工程中直接修改即可同步到 Package 仓库，该目录不纳入本仓库版本控制。将各 Package 仓库克隆到 `Packages/` 后，运行 `LinkSamples.ps1` 创建链接。请勿在本工程中通过 Package Manager 导入 Samples，以免产生重复 GUID；删除链接请使用 `cmd /c rmdir <路径>`，不要在 Unity 中删除。
 
 ## 迁移状态
 

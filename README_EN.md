@@ -22,7 +22,7 @@ The following features have been migrated from EZUnity and are maintained and re
 | [EZPostProcessing](https://github.com/EZhex1991/EZPostProcessing) | Custom Color, Depth, Distortion, and Glow post-processing effects based on the Unity Post-Processing Stack. |
 | [XLuaExtension](https://github.com/EZhex1991/XLuaExtension) | Unofficial examples and extension tools based on Tencent's XLua. |
 
-The samples under `Assets` are retained for example editing and release preparation. Their sources and versions are recorded in [`Assets/Samples/README.md`](Assets/Samples/README.md).
+The samples under `Assets/Samples` are directory junctions to each local package's `Samples~` folder, so edits in the development project go directly to the package repositories; the folder is not tracked in this repository. After cloning the package repositories into `Packages/`, run `LinkSamples.ps1` to create the links. Do not import samples through Package Manager in this project, as that creates duplicate GUIDs; remove a link with `cmd /c rmdir <path>` instead of deleting it in Unity.
 
 ## Migration Status
 

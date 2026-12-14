@@ -21,6 +21,9 @@ EZScreenshots/
 Assets/_Temp*
 Assets/StreamingAssets/
 Assets/StreamingAssets.meta
+# Junctions to local packages' Samples~, created by LinkSamples.ps1
+Assets/Samples/
+Assets/Samples.meta
 
 # Windows image file caches
 Thumbs.db
