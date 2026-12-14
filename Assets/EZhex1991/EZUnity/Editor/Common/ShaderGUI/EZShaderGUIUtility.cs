@@ -17,6 +17,22 @@ namespace EZhex1991.EZUnity
         Extra,
     }
 
+    // Foldout state of the material groups shared by several materials, for example in a window that lists many materials.
+    [System.Serializable]
+    public class MaterialGroupFoldouts
+    {
+        public bool texEnvs;
+        public bool floats;
+        public bool colors;
+        public bool validKeywords;
+        public bool invalidKeywords;
+
+        public void SetAll(bool expanded)
+        {
+            texEnvs = floats = colors = validKeywords = invalidKeywords = expanded;
+        }
+    }
+
     public static class EZShaderGUIUtility
     {
         private static GUIStyle m_BoldFoldout;
@@ -143,9 +159,7 @@ namespace EZhex1991.EZUnity
                 SerializedProperty m_Floats = m_SavedProperties.FindPropertyRelative("m_Floats");
                 SerializedProperty m_Colors = m_SavedProperties.FindPropertyRelative("m_Colors");
 
-                TexturePropertiesGUI(material, m_TexEnvs, MaterialPropertyFilter.Extra);
-                PropertiesGUI(material, m_Floats, MaterialPropertyFilter.Extra);
-                PropertiesGUI(material, m_Colors, MaterialPropertyFilter.Extra);
+                PropertiesGUI(material, m_TexEnvs, m_Floats, m_Colors, MaterialPropertyFilter.Extra);
 
                 serializedObject.ApplyModifiedProperties();
             }
@@ -156,7 +170,8 @@ namespace EZhex1991.EZUnity
         private const int DeleteAllKeywords = -2;
 
         // Materials serialize the keywords declared by the current shader in "m_ValidKeywords" and the others in "m_InvalidKeywords".
-        public static void KeywordsGUI(SerializedObject serializedMaterial)
+        // foldouts: shared group state; when null, each material keeps its own state
+        public static void KeywordsGUI(SerializedObject serializedMaterial, MaterialGroupFoldouts foldouts = null)
         {
             Material material = serializedMaterial.targetObject as Material;
             if (material == null) return;
@@ -168,7 +183,10 @@ namespace EZhex1991.EZUnity
             {
                 validNames[i] = validKeywords[i].name;
             }
-            int validIndex = KeywordGroupGUI(material, "Valid Keywords", validNames, false);
+            bool validExpanded = foldouts != null ? foldouts.validKeywords : IsKeywordGroupExpanded(material, "Valid Keywords");
+            int validIndex = KeywordGroupGUI("Valid Keywords", validNames, false, ref validExpanded);
+            if (foldouts != null) foldouts.validKeywords = validExpanded;
+            else SetKeywordGroupExpanded(material, "Valid Keywords", validExpanded);
             if (validIndex >= 0)
             {
                 Undo.RecordObject(material, "Delete Shader Keyword");
@@ -184,24 +202,30 @@ namespace EZhex1991.EZUnity
             {
                 invalidNames[i] = invalidKeywords.GetArrayElementAtIndex(i).stringValue;
             }
-            int invalidIndex = KeywordGroupGUI(material, "Invalid Keywords", invalidNames, true);
+            bool invalidExpanded = foldouts != null ? foldouts.invalidKeywords : IsKeywordGroupExpanded(material, "Invalid Keywords");
+            int invalidIndex = KeywordGroupGUI("Invalid Keywords", invalidNames, true, ref invalidExpanded);
+            if (foldouts != null) foldouts.invalidKeywords = invalidExpanded;
+            else SetKeywordGroupExpanded(material, "Invalid Keywords", invalidExpanded);
             if (invalidIndex == DeleteAllKeywords) invalidKeywords.ClearArray();
             else if (invalidIndex >= 0) invalidKeywords.DeleteArrayElementAtIndex(invalidIndex);
             if (invalidIndex != -1) serializedMaterial.ApplyModifiedProperties();
         }
 
         // Returns the index of the keyword to delete, DeleteAllKeywords, or -1.
-        private static int KeywordGroupGUI(Material material, string label, string[] keywords, bool showDeleteAll)
+        private static bool IsKeywordGroupExpanded(Material material, string label)
+        {
+            return expandedKeywordGroups.Contains(material.GetInstanceID() + "/" + label);
+        }
+        private static void SetKeywordGroupExpanded(Material material, string label, bool expanded)
         {
             string key = material.GetInstanceID() + "/" + label;
-            bool expanded = expandedKeywordGroups.Contains(key);
-            bool newExpanded = EditorGUILayout.Foldout(expanded, string.Format("{0} ({1})", label, keywords.Length), true, boldFoldout);
-            if (newExpanded != expanded)
-            {
-                if (newExpanded) expandedKeywordGroups.Add(key);
-                else expandedKeywordGroups.Remove(key);
-            }
-            if (!newExpanded) return -1;
+            if (expanded) expandedKeywordGroups.Add(key);
+            else expandedKeywordGroups.Remove(key);
+        }
+        private static int KeywordGroupGUI(string label, string[] keywords, bool showDeleteAll, ref bool expanded)
+        {
+            expanded = EditorGUILayout.Foldout(expanded, string.Format("{0} ({1})", label, keywords.Length), true, boldFoldout);
+            if (!expanded) return -1;
 
             int result = -1;
             using (new EditorGUI.IndentLevelScope())
@@ -236,14 +260,24 @@ namespace EZhex1991.EZUnity
             else if (filter == MaterialPropertyFilter.Extra) return !hasProperty;
             return true;
         }
-        public static void PropertiesGUI(Material material, SerializedProperty m_TexEnvs, SerializedProperty m_Floats, SerializedProperty m_Colors, MaterialPropertyFilter filter)
+        // foldouts: shared group state; when null, each property array keeps its own isExpanded state
+        public static void PropertiesGUI(Material material, SerializedProperty m_TexEnvs, SerializedProperty m_Floats, SerializedProperty m_Colors, MaterialPropertyFilter filter, MaterialGroupFoldouts foldouts = null)
         {
-            TexturePropertiesGUI(material, m_TexEnvs, filter);
-            PropertiesGUI(material, m_Floats, filter);
-            PropertiesGUI(material, m_Colors, filter);
+            if (foldouts == null)
+            {
+                m_TexEnvs.isExpanded = TexturePropertiesGUI(material, m_TexEnvs, filter, m_TexEnvs.isExpanded);
+                m_Floats.isExpanded = PropertiesGUI(material, m_Floats, filter, m_Floats.isExpanded);
+                m_Colors.isExpanded = PropertiesGUI(material, m_Colors, filter, m_Colors.isExpanded);
+            }
+            else
+            {
+                foldouts.texEnvs = TexturePropertiesGUI(material, m_TexEnvs, filter, foldouts.texEnvs);
+                foldouts.floats = PropertiesGUI(material, m_Floats, filter, foldouts.floats);
+                foldouts.colors = PropertiesGUI(material, m_Colors, filter, foldouts.colors);
+            }
         }
         // Draws "<Filter> <Group> (count)" with an Optimize button and returns whether the group is expanded.
-        private static bool PropertyGroupHeaderGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
+        private static bool PropertyGroupHeaderGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter, bool expanded)
         {
             int count = 0;
             for (int i = 0; i < property.arraySize; i++)
@@ -254,13 +288,13 @@ namespace EZhex1991.EZUnity
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                property.isExpanded = EditorGUILayout.Foldout(property.isExpanded, string.Format("{0} {1} ({2})", filter, property.displayName, count), true, boldFoldout);
+                expanded = EditorGUILayout.Foldout(expanded, string.Format("{0} {1} ({2})", filter, property.displayName, count), true, boldFoldout);
                 if (GUILayout.Button("Optimize"))
                 {
                     OptimizeProperties(material, property);
                 }
             }
-            return property.isExpanded;
+            return expanded;
         }
         private const float DeleteButtonWidth = 80;
         // Reserves room for the Delete button on the right of a row and returns the button rect.
@@ -282,9 +316,9 @@ namespace EZhex1991.EZUnity
             property.DeleteArrayElementAtIndex(index);
             return true;
         }
-        private static void PropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
+        private static bool PropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter, bool expanded)
         {
-            if (!PropertyGroupHeaderGUI(material, property, filter)) return;
+            if (!PropertyGroupHeaderGUI(material, property, filter, expanded)) return false;
             using (new EditorGUI.IndentLevelScope())
             {
                 for (int i = property.arraySize - 1; i >= 0; i--)
@@ -303,10 +337,11 @@ namespace EZhex1991.EZUnity
                     DeleteButton(buttonRect, material, property, i, hasProperty);
                 }
             }
+            return true;
         }
-        private static void TexturePropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
+        private static bool TexturePropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter, bool expanded)
         {
-            if (!PropertyGroupHeaderGUI(material, property, filter)) return;
+            if (!PropertyGroupHeaderGUI(material, property, filter, expanded)) return false;
             bool wideMode = EditorGUIUtility.wideMode;
             using (new EditorGUI.IndentLevelScope())
             {
@@ -340,6 +375,7 @@ namespace EZhex1991.EZUnity
                 }
             }
             EditorGUIUtility.wideMode = wideMode;
+            return true;
         }
 
         public static void OptimizeProperties(Material material, SerializedProperty m_TexEnvs, SerializedProperty m_Floats, SerializedProperty m_Colors)
