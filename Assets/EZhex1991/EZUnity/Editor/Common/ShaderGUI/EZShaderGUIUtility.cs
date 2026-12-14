@@ -3,8 +3,10 @@
  * Organization:    #ORGANIZATION#
  * Description:     
  */
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace EZhex1991.EZUnity
 {
@@ -17,6 +19,15 @@ namespace EZhex1991.EZUnity
 
     public static class EZShaderGUIUtility
     {
+        private static GUIStyle m_BoldFoldout;
+        private static GUIStyle boldFoldout
+        {
+            get
+            {
+                if (m_BoldFoldout == null) m_BoldFoldout = new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold };
+                return m_BoldFoldout;
+            }
+        }
 
         public static void ShaderProperty(this MaterialEditor materialEditor, MaterialProperty property)
         {
@@ -105,9 +116,7 @@ namespace EZhex1991.EZUnity
         public static void KeywordsGUI(this MaterialEditor materialEditor)
         {
             if (materialEditor.targets.Length != 1) return;
-            Material material = materialEditor.target as Material;
-            SerializedProperty m_ShaderKeywords = materialEditor.serializedObject.FindProperty("m_ShaderKeywords");
-            KeywordsGUI(material, m_ShaderKeywords);
+            KeywordsGUI(materialEditor.serializedObject);
         }
         public static void ExtraPropertiesGUI(this MaterialEditor materialEditor)
         {
@@ -145,25 +154,79 @@ namespace EZhex1991.EZUnity
             }
         }
 
-        public static void KeywordsGUI(Material material, SerializedProperty m_ShaderKeywords)
+        // Expanded state per material and keyword group
+        private static readonly HashSet<string> expandedKeywordGroups = new HashSet<string>();
+        private const int DeleteAllKeywords = -2;
+
+        // Materials serialize the keywords declared by the current shader in "m_ValidKeywords" and the others in "m_InvalidKeywords".
+        public static void KeywordsGUI(SerializedObject serializedMaterial)
         {
-            m_ShaderKeywords.isExpanded = EditorGUILayout.Foldout(m_ShaderKeywords.isExpanded, m_ShaderKeywords.displayName, true, new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold });
-            if (m_ShaderKeywords.isExpanded)
+            Material material = serializedMaterial.targetObject as Material;
+            if (material == null) return;
+
+            // material.shaderKeywords also returns invalid keywords, so valid keywords are read from enabledKeywords
+            LocalKeyword[] validKeywords = material.enabledKeywords;
+            string[] validNames = new string[validKeywords.Length];
+            for (int i = 0; i < validNames.Length; i++)
             {
-                EditorGUI.indentLevel++;
-                foreach (string keyword in material.shaderKeywords)
-                {
-                    EditorGUILayout.BeginHorizontal();
-                    EditorGUILayout.SelectableLabel(keyword, GUILayout.Height(EditorGUIUtility.singleLineHeight));
-                    if (GUILayout.Button("Delete", GUILayout.Width(80)))
-                    {
-                        string keywords = m_ShaderKeywords.stringValue;
-                        m_ShaderKeywords.stringValue = keywords.Replace(keyword, "");
-                    }
-                    EditorGUILayout.EndHorizontal();
-                }
-                EditorGUI.indentLevel--;
+                validNames[i] = validKeywords[i].name;
             }
+            int validIndex = KeywordGroupGUI(material, "Valid Keywords", validNames, false);
+            if (validIndex >= 0)
+            {
+                Undo.RecordObject(material, "Delete Shader Keyword");
+                material.DisableKeyword(validKeywords[validIndex]);
+                EditorUtility.SetDirty(material);
+                serializedMaterial.Update();
+            }
+
+            // Unity has no API to remove a single invalid keyword, so it is removed from the serialized array
+            SerializedProperty invalidKeywords = serializedMaterial.FindProperty("m_InvalidKeywords");
+            string[] invalidNames = new string[invalidKeywords.arraySize];
+            for (int i = 0; i < invalidNames.Length; i++)
+            {
+                invalidNames[i] = invalidKeywords.GetArrayElementAtIndex(i).stringValue;
+            }
+            int invalidIndex = KeywordGroupGUI(material, "Invalid Keywords", invalidNames, true);
+            if (invalidIndex == DeleteAllKeywords) invalidKeywords.ClearArray();
+            else if (invalidIndex >= 0) invalidKeywords.DeleteArrayElementAtIndex(invalidIndex);
+            if (invalidIndex != -1) serializedMaterial.ApplyModifiedProperties();
+        }
+
+        // Returns the index of the keyword to delete, DeleteAllKeywords, or -1.
+        private static int KeywordGroupGUI(Material material, string label, string[] keywords, bool showDeleteAll)
+        {
+            string key = material.GetInstanceID() + "/" + label;
+            bool expanded = expandedKeywordGroups.Contains(key);
+            bool newExpanded = EditorGUILayout.Foldout(expanded, string.Format("{0} ({1})", label, keywords.Length), true, boldFoldout);
+            if (newExpanded != expanded)
+            {
+                if (newExpanded) expandedKeywordGroups.Add(key);
+                else expandedKeywordGroups.Remove(key);
+            }
+            if (!newExpanded) return -1;
+
+            int result = -1;
+            EditorGUI.indentLevel++;
+            if (showDeleteAll && keywords.Length > 0)
+            {
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.Space(EditorGUI.indentLevel * 15);
+                if (GUILayout.Button("Delete All")) result = DeleteAllKeywords;
+                EditorGUILayout.EndHorizontal();
+            }
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                EditorGUILayout.BeginHorizontal();
+                EditorGUILayout.SelectableLabel(keywords[i], GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                if (GUILayout.Button("Delete", GUILayout.Width(80)))
+                {
+                    result = i;
+                }
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUI.indentLevel--;
+            return result;
         }
 
         private static bool FilterProperty(bool hasProperty, MaterialPropertyFilter filter)
@@ -179,19 +242,49 @@ namespace EZhex1991.EZUnity
             PropertiesGUI(material, m_Floats, filter);
             PropertiesGUI(material, m_Colors, filter);
         }
-        private static void PropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
+        // Draws "<Filter> <Group> (count)" with an Optimize button and returns whether the group is expanded.
+        private static bool PropertyGroupHeaderGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
         {
+            int count = 0;
+            for (int i = 0; i < property.arraySize; i++)
+            {
+                string propertyName = property.GetArrayElementAtIndex(i).FindPropertyRelative("first").stringValue;
+                if (FilterProperty(material.HasProperty(propertyName), filter)) count++;
+            }
+
             EditorGUILayout.BeginHorizontal();
-            property.isExpanded = EditorGUILayout.Foldout(property.isExpanded, filter + " " + property.displayName, true, new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold });
+            property.isExpanded = EditorGUILayout.Foldout(property.isExpanded, string.Format("{0} {1} ({2})", filter, property.displayName, count), true, boldFoldout);
             if (GUILayout.Button("Optimize"))
             {
                 OptimizeProperties(material, property);
             }
             EditorGUILayout.EndHorizontal();
-
-            if (property.isExpanded)
+            return property.isExpanded;
+        }
+        private const float DeleteButtonWidth = 80;
+        // Reserves room for the Delete button on the right of a row and returns the button rect.
+        private static Rect SplitDeleteButtonRect(ref Rect rect)
+        {
+            Rect buttonRect = new Rect(rect.xMax - DeleteButtonWidth, rect.y, DeleteButtonWidth, EditorGUIUtility.singleLineHeight);
+            rect.xMax -= DeleteButtonWidth + EZEditorGUIUtility.marginHorizontal;
+            return buttonRect;
+        }
+        // Deletes the property when clicked; only properties the shader does not declare can be deleted.
+        private static bool DeleteButton(Rect rect, Material material, SerializedProperty property, int index, bool hasProperty)
+        {
+            using (new EditorGUI.DisabledScope(hasProperty))
             {
-                EditorGUIUtility.labelWidth = 0;
+                if (!GUI.Button(rect, "Delete")) return false;
+            }
+            string propertyName = property.GetArrayElementAtIndex(index).FindPropertyRelative("first").stringValue;
+            Debug.LogFormat(material, "Remove Property: {0} from {1}", propertyName, material.name);
+            property.DeleteArrayElementAtIndex(index);
+            return true;
+        }
+        private static void PropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
+        {
+            if (PropertyGroupHeaderGUI(material, property, filter))
+            {
                 EditorGUI.indentLevel++;
                 for (int i = property.arraySize - 1; i >= 0; i--)
                 {
@@ -202,16 +295,11 @@ namespace EZhex1991.EZUnity
                     if (FilterProperty(hasProperty, filter))
                     {
                         SerializedProperty propertyValue = child.FindPropertyRelative("second");
-                        EditorGUILayout.BeginHorizontal();
-                        EditorGUILayout.PropertyField(propertyValue, new GUIContent(propertyName.stringValue));
-                        GUI.enabled = !hasProperty;
-                        if (GUILayout.Button("Delete", GUILayout.Width(80)))
-                        {
-                            Debug.LogFormat(material, "Remove Property: {0} from {1}", propertyName.stringValue, material.name);
-                            property.DeleteArrayElementAtIndex(i);
-                        }
-                        GUI.enabled = true;
-                        EditorGUILayout.EndHorizontal();
+                        GUIContent label = new GUIContent(propertyName.stringValue);
+                        Rect rect = EditorGUILayout.GetControlRect(true, EditorGUI.GetPropertyHeight(propertyValue, label, false));
+                        Rect buttonRect = SplitDeleteButtonRect(ref rect);
+                        EditorGUI.PropertyField(rect, propertyValue, label);
+                        DeleteButton(buttonRect, material, property, i, hasProperty);
                     }
                 }
                 EditorGUI.indentLevel--;
@@ -219,17 +307,10 @@ namespace EZhex1991.EZUnity
         }
         private static void TexturePropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
         {
-            EditorGUILayout.BeginHorizontal();
-            property.isExpanded = EditorGUILayout.Foldout(property.isExpanded, filter + " " + property.displayName, true, new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold });
-            if (GUILayout.Button("Optimize"))
+            float labelWidth = EditorGUIUtility.labelWidth;
+            bool wideMode = EditorGUIUtility.wideMode;
+            if (PropertyGroupHeaderGUI(material, property, filter))
             {
-                OptimizeProperties(material, property);
-            }
-            EditorGUILayout.EndHorizontal();
-
-            if (property.isExpanded)
-            {
-                EditorGUIUtility.labelWidth = 0;
                 EditorGUI.indentLevel++;
                 for (int i = property.arraySize - 1; i >= 0; i--)
                 {
@@ -244,26 +325,15 @@ namespace EZhex1991.EZUnity
                         SerializedProperty scale = texEnv.FindPropertyRelative("m_Scale");
                         SerializedProperty offset = texEnv.FindPropertyRelative("m_Offset");
 
-                        EditorGUILayout.BeginHorizontal();
-                        texEnv.isExpanded = EditorGUILayout.Foldout(texEnv.isExpanded, propertyName.stringValue, true);
-                        if (!texEnv.isExpanded)
-                        {
-                            EditorGUILayout.PropertyField(texture, GUIContent.none);
-                        }
-                        GUI.enabled = !hasProperty;
-                        if (GUILayout.Button("Delete", GUILayout.Width(80)))
-                        {
-                            Debug.LogFormat(material, "Remove Property: {0} from {1}", propertyName.stringValue, material.name);
-                            property.DeleteArrayElementAtIndex(i);
-                        }
-                        GUI.enabled = true;
-                        EditorGUILayout.EndHorizontal();
+                        Rect rect = EditorGUILayout.GetControlRect(true);
+                        Rect buttonRect = SplitDeleteButtonRect(ref rect);
+                        texEnv.isExpanded = EZEditorGUIUtility.FoldoutPropertyField(rect, texEnv.isExpanded, texture, new GUIContent(propertyName.stringValue));
+                        if (DeleteButton(buttonRect, material, property, i, hasProperty)) continue;
 
                         if (texEnv.isExpanded)
                         {
                             EditorGUIUtility.wideMode = true;
                             EditorGUI.indentLevel++;
-                            EditorGUILayout.PropertyField(texture);
                             EditorGUILayout.PropertyField(scale);
                             EditorGUILayout.PropertyField(offset);
                             EditorGUI.indentLevel--;
@@ -271,6 +341,8 @@ namespace EZhex1991.EZUnity
                     }
                 }
                 EditorGUI.indentLevel--;
+                EditorGUIUtility.labelWidth = labelWidth;
+                EditorGUIUtility.wideMode = wideMode;
             }
         }
 

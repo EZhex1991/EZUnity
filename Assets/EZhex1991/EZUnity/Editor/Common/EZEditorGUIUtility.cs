@@ -100,6 +100,36 @@ namespace EZhex1991.EZUnity
             }
         }
 
+        // Splits a control rect the same way EditorGUI.PrefixLabel does, so custom rows line up with EditorGUILayout.PropertyField.
+        public static void SplitPrefixLabelRect(Rect rect, out Rect labelRect, out Rect fieldRect)
+        {
+            float labelWidth = EditorGUIUtility.labelWidth;
+            labelRect = new Rect(rect.x, rect.y, labelWidth, rect.height);
+            fieldRect = new Rect(rect.x + labelWidth + marginHorizontal, rect.y, Mathf.Max(0, rect.width - labelWidth - marginHorizontal), rect.height);
+        }
+
+        // Draws a foldout in the label area and the property without a label in the field area; returns the foldout state.
+        public static bool FoldoutPropertyField(Rect rect, bool foldout, SerializedProperty property, GUIContent label, bool drawFieldWhenExpanded = true)
+        {
+            Rect labelRect, fieldRect;
+            SplitPrefixLabelRect(rect, out labelRect, out fieldRect);
+            foldout = EditorGUI.Foldout(labelRect, foldout, label, true);
+            if (!foldout || drawFieldWhenExpanded)
+            {
+                // The indent is already applied to the label area; fields without a label would be indented again
+                using (new EditorGUI.IndentLevelScope(-EditorGUI.indentLevel))
+                {
+                    EditorGUI.PropertyField(fieldRect, property, GUIContent.none);
+                }
+            }
+            return foldout;
+        }
+        public static bool FoldoutPropertyField(bool foldout, SerializedProperty property, GUIContent label, bool drawFieldWhenExpanded = true)
+        {
+            Rect rect = EditorGUILayout.GetControlRect(true, EditorGUI.GetPropertyHeight(property, GUIContent.none, false));
+            return FoldoutPropertyField(rect, foldout, property, label, drawFieldWhenExpanded);
+        }
+
         public static Rect CalcReorderableListHeaderRect(Rect rect, ReorderableList list)
         {
             float indentWidth = GetDigitWidth(list.count - 1);
