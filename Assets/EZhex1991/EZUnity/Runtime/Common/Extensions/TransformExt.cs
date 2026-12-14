@@ -95,8 +95,13 @@ namespace EZhex1991.EZUnity
         public static void CopyTRSFrom(this Transform tf, Transform target, bool recursive)
         {
 #if UNITY_EDITOR
+            // The full hierarchy undo of the root covers all children
             UnityEditor.Undo.RegisterFullObjectHierarchyUndo(tf, "Copy TRS");
 #endif
+            CopyTRSFromInternal(tf, target, recursive);
+        }
+        private static void CopyTRSFromInternal(Transform tf, Transform target, bool recursive)
+        {
             tf.localPosition = target.localPosition;
             tf.localRotation = target.localRotation;
             tf.localScale = target.localScale;
@@ -107,7 +112,7 @@ namespace EZhex1991.EZUnity
                     Transform childTarget = target.Find(child.name);
                     if (childTarget != null)
                     {
-                        child.CopyTRSFrom(childTarget, recursive);
+                        CopyTRSFromInternal(child, childTarget, recursive);
                     }
                 }
             }

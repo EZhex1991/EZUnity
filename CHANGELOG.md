@@ -17,6 +17,7 @@
 - Updated `EZPathPointEditor` to the new `Handles.FreeMoveHandle` signature.
 - Reserialized the particle bubble material with Unity 2022.3.
 - Material property groups in EZUnity shader inspectors show their property counts, and texture, float and color rows now line up with standard property fields.
+- `TransformExt.CopyTRSFrom` registers one full hierarchy undo at the root instead of one for every level.
 
 ### Fixed
 
