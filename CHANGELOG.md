@@ -1,5 +1,34 @@
 # Changelog
 
+## [2026-12-14]
+
+### Added
+
+- Added `LinkSamples.ps1`, which links each local package's `Samples~` into `Assets/Samples` with directory junctions based on its `package.json`.
+- Added `Assets/csc.rsp` defining `UNITY_ASTOOLS_EXPERIMENTAL` for all platforms, which enables the Asset Store Tools "Local UPM Package" upload workflow.
+
+### Changed
+
+- Upgraded the project to Unity 2022.3.62f3, updated postprocessing to 3.4.0, recorder to 4.0.3 and timeline to 1.7.7, and removed `com.unity.ide.visualstudio`.
+- Moved Asset Store Tools 12.0.6 from `Assets/AssetStoreTools` to `Packages/com.unity.asset-store-tools` as an embedded package.
+- Samples are no longer imported copies: `Assets/Samples` now contains junctions to the local packages' `Samples~` and is ignored. Removed the versioned sample copies and `Assets/Samples/README.md`.
+- Ignored the local packages under `Packages/ezhex1991.*/`, which are developed in their own repositories, and stopped tracking `UserSettings/EditorUserSettings.asset`.
+- Updated `EZPathPointEditor` to the new `Handles.FreeMoveHandle` signature.
+- Reserialized the particle bubble material with Unity 2022.3.
+
+### Fixed
+
+- Fixed the nested property drawer keeping a stale target after Undo, prefab revert or script assignment, which could apply edits to the previously referenced object.
+
+## [2026-12-08]
+
+### Changed
+
+- Updated the project to Unity 2020.3.49f1 and postprocessing to 3.2.2.
+- Updated the EZProjectSettings preset and asset importer settings.
+- Nested editors drawn by `EZNestedEditorDrawer` now use a help box instead of extra indentation.
+- Cleaned up `.gitignore` rules for packages that have moved out of `Assets/EZhex1991`.
+
 ## [2026-11-26]
 
 ### Changed
