@@ -31,24 +31,27 @@ namespace EZhex1991.EZUnity
 
         public static void WindowTitle(EditorWindow target)
         {
-            GUI.enabled = false;
-            EditorGUILayout.ObjectField("Script", MonoScript.FromScriptableObject(target), typeof(MonoScript), false);
-            EditorGUILayout.Space();
-            GUI.enabled = true;
+            using (new EditorGUI.DisabledScope(true))
+            {
+                EditorGUILayout.ObjectField("Script", MonoScript.FromScriptableObject(target), typeof(MonoScript), false);
+                EditorGUILayout.Space();
+            }
         }
         public static void ScriptableObjectTitle(ScriptableObject target, bool showTarget = true)
         {
-            GUI.enabled = false;
-            EditorGUILayout.ObjectField("Script", MonoScript.FromScriptableObject(target), typeof(MonoScript), false);
-            if (showTarget)
-                EditorGUILayout.ObjectField("Target", target, typeof(Object), false);
-            GUI.enabled = true;
+            using (new EditorGUI.DisabledScope(true))
+            {
+                EditorGUILayout.ObjectField("Script", MonoScript.FromScriptableObject(target), typeof(MonoScript), false);
+                if (showTarget)
+                    EditorGUILayout.ObjectField("Target", target, typeof(Object), false);
+            }
         }
         public static void MonoBehaviourTitle(MonoBehaviour target)
         {
-            GUI.enabled = false;
-            EditorGUILayout.ObjectField("Script", MonoScript.FromMonoBehaviour(target), typeof(MonoScript), false);
-            GUI.enabled = true;
+            using (new EditorGUI.DisabledScope(true))
+            {
+                EditorGUILayout.ObjectField("Script", MonoScript.FromMonoBehaviour(target), typeof(MonoScript), false);
+            }
         }
 
         public static void DrawFolderPathField(Rect rect, SerializedProperty property)
@@ -72,13 +75,14 @@ namespace EZhex1991.EZUnity
 
         public static void DrawBuildNumberField(SerializedProperty property)
         {
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.PropertyField(property);
-            if (GUILayout.Button("+", EditorStyles.miniButton, GUILayout.Width(30)))
+            using (new EditorGUILayout.HorizontalScope())
             {
-                property.intValue++;
+                EditorGUILayout.PropertyField(property);
+                if (GUILayout.Button("+", EditorStyles.miniButton, GUILayout.Width(30)))
+                {
+                    property.intValue++;
+                }
             }
-            EditorGUILayout.EndHorizontal();
         }
 
         public static void DoLayoutReorderableList(ReorderableList list)

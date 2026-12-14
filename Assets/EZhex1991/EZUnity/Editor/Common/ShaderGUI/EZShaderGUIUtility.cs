@@ -40,10 +40,10 @@ namespace EZhex1991.EZUnity
             EditorGUI.PrefixLabel(rect, new GUIContent(property1.displayName));
             materialEditor.ShaderProperty(MaterialEditor.GetLeftAlignedFieldRect(rect), property1, GUIContent.none);
 
-            int oldIndentLevel = EditorGUI.indentLevel;
-            EditorGUI.indentLevel = 0;
-            materialEditor.ShaderProperty(MaterialEditor.GetFlexibleRectBetweenFieldAndRightEdge(rect), property2, GUIContent.none);
-            EditorGUI.indentLevel = oldIndentLevel;
+            using (new EditorGUI.IndentLevelScope(-EditorGUI.indentLevel))
+            {
+                materialEditor.ShaderProperty(MaterialEditor.GetFlexibleRectBetweenFieldAndRightEdge(rect), property2, GUIContent.none);
+            }
         }
 
         public static void TextureProperty(this MaterialEditor materialEditor, MaterialProperty property)
@@ -69,11 +69,10 @@ namespace EZhex1991.EZUnity
 
         public static void TexturePropertyFeatured(this MaterialEditor materialEditor, MaterialProperty texture, string keyword, bool setupRequired = false)
         {
-            EditorGUI.BeginChangeCheck();
-            materialEditor.TexturePropertySingleLine(texture);
-            if (EditorGUI.EndChangeCheck() || setupRequired)
+            using (EditorGUI.ChangeCheckScope check = new EditorGUI.ChangeCheckScope())
             {
-                if (!texture.hasMixedValue)
+                materialEditor.TexturePropertySingleLine(texture);
+                if ((check.changed || setupRequired) && !texture.hasMixedValue)
                 {
                     foreach (Material mat in materialEditor.targets)
                     {
@@ -84,11 +83,10 @@ namespace EZhex1991.EZUnity
         }
         public static void TexturePropertyFeatured(this MaterialEditor materialEditor, MaterialProperty texture, MaterialProperty extraProperty1, string keyword, bool setupRequired = false)
         {
-            EditorGUI.BeginChangeCheck();
-            materialEditor.TexturePropertySingleLine(texture, extraProperty1);
-            if (EditorGUI.EndChangeCheck() || setupRequired)
+            using (EditorGUI.ChangeCheckScope check = new EditorGUI.ChangeCheckScope())
             {
-                if (!texture.hasMixedValue)
+                materialEditor.TexturePropertySingleLine(texture, extraProperty1);
+                if ((check.changed || setupRequired) && !texture.hasMixedValue)
                 {
                     foreach (Material mat in materialEditor.targets)
                     {
@@ -99,11 +97,10 @@ namespace EZhex1991.EZUnity
         }
         public static void TexturePropertyFeatured(this MaterialEditor materialEditor, MaterialProperty texture, MaterialProperty extraProperty1, MaterialProperty extraProperty2, string keyword, bool setupRequired = false)
         {
-            EditorGUI.BeginChangeCheck();
-            materialEditor.TexturePropertySingleLine(texture, extraProperty1, extraProperty2);
-            if (EditorGUI.EndChangeCheck() || setupRequired)
+            using (EditorGUI.ChangeCheckScope check = new EditorGUI.ChangeCheckScope())
             {
-                if (!texture.hasMixedValue)
+                materialEditor.TexturePropertySingleLine(texture, extraProperty1, extraProperty2);
+                if ((check.changed || setupRequired) && !texture.hasMixedValue)
                 {
                     foreach (Material mat in materialEditor.targets)
                     {
@@ -207,25 +204,28 @@ namespace EZhex1991.EZUnity
             if (!newExpanded) return -1;
 
             int result = -1;
-            EditorGUI.indentLevel++;
-            if (showDeleteAll && keywords.Length > 0)
+            using (new EditorGUI.IndentLevelScope())
             {
-                EditorGUILayout.BeginHorizontal();
-                GUILayout.Space(EditorGUI.indentLevel * 15);
-                if (GUILayout.Button("Delete All")) result = DeleteAllKeywords;
-                EditorGUILayout.EndHorizontal();
-            }
-            for (int i = 0; i < keywords.Length; i++)
-            {
-                EditorGUILayout.BeginHorizontal();
-                EditorGUILayout.SelectableLabel(keywords[i], GUILayout.Height(EditorGUIUtility.singleLineHeight));
-                if (GUILayout.Button("Delete", GUILayout.Width(80)))
+                if (showDeleteAll && keywords.Length > 0)
                 {
-                    result = i;
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        GUILayout.Space(EditorGUI.indentLevel * 15);
+                        if (GUILayout.Button("Delete All")) result = DeleteAllKeywords;
+                    }
                 }
-                EditorGUILayout.EndHorizontal();
+                for (int i = 0; i < keywords.Length; i++)
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUILayout.SelectableLabel(keywords[i], GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                        if (GUILayout.Button("Delete", GUILayout.Width(80)))
+                        {
+                            result = i;
+                        }
+                    }
+                }
             }
-            EditorGUI.indentLevel--;
             return result;
         }
 
@@ -252,13 +252,14 @@ namespace EZhex1991.EZUnity
                 if (FilterProperty(material.HasProperty(propertyName), filter)) count++;
             }
 
-            EditorGUILayout.BeginHorizontal();
-            property.isExpanded = EditorGUILayout.Foldout(property.isExpanded, string.Format("{0} {1} ({2})", filter, property.displayName, count), true, boldFoldout);
-            if (GUILayout.Button("Optimize"))
+            using (new EditorGUILayout.HorizontalScope())
             {
-                OptimizeProperties(material, property);
+                property.isExpanded = EditorGUILayout.Foldout(property.isExpanded, string.Format("{0} {1} ({2})", filter, property.displayName, count), true, boldFoldout);
+                if (GUILayout.Button("Optimize"))
+                {
+                    OptimizeProperties(material, property);
+                }
             }
-            EditorGUILayout.EndHorizontal();
             return property.isExpanded;
         }
         private const float DeleteButtonWidth = 80;
@@ -283,67 +284,62 @@ namespace EZhex1991.EZUnity
         }
         private static void PropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
         {
-            if (PropertyGroupHeaderGUI(material, property, filter))
+            if (!PropertyGroupHeaderGUI(material, property, filter)) return;
+            using (new EditorGUI.IndentLevelScope())
             {
-                EditorGUI.indentLevel++;
                 for (int i = property.arraySize - 1; i >= 0; i--)
                 {
                     SerializedProperty child = property.GetArrayElementAtIndex(i);
                     SerializedProperty propertyName = child.FindPropertyRelative("first");
 
                     bool hasProperty = material.HasProperty(propertyName.stringValue);
-                    if (FilterProperty(hasProperty, filter))
-                    {
-                        SerializedProperty propertyValue = child.FindPropertyRelative("second");
-                        GUIContent label = new GUIContent(propertyName.stringValue);
-                        Rect rect = EditorGUILayout.GetControlRect(true, EditorGUI.GetPropertyHeight(propertyValue, label, false));
-                        Rect buttonRect = SplitDeleteButtonRect(ref rect);
-                        EditorGUI.PropertyField(rect, propertyValue, label);
-                        DeleteButton(buttonRect, material, property, i, hasProperty);
-                    }
+                    if (!FilterProperty(hasProperty, filter)) continue;
+
+                    SerializedProperty propertyValue = child.FindPropertyRelative("second");
+                    GUIContent label = new GUIContent(propertyName.stringValue);
+                    Rect rect = EditorGUILayout.GetControlRect(true, EditorGUI.GetPropertyHeight(propertyValue, label, false));
+                    Rect buttonRect = SplitDeleteButtonRect(ref rect);
+                    EditorGUI.PropertyField(rect, propertyValue, label);
+                    DeleteButton(buttonRect, material, property, i, hasProperty);
                 }
-                EditorGUI.indentLevel--;
             }
         }
         private static void TexturePropertiesGUI(Material material, SerializedProperty property, MaterialPropertyFilter filter)
         {
-            float labelWidth = EditorGUIUtility.labelWidth;
+            if (!PropertyGroupHeaderGUI(material, property, filter)) return;
             bool wideMode = EditorGUIUtility.wideMode;
-            if (PropertyGroupHeaderGUI(material, property, filter))
+            using (new EditorGUI.IndentLevelScope())
             {
-                EditorGUI.indentLevel++;
                 for (int i = property.arraySize - 1; i >= 0; i--)
                 {
                     SerializedProperty child = property.GetArrayElementAtIndex(i);
                     SerializedProperty propertyName = child.FindPropertyRelative("first");
 
                     bool hasProperty = material.HasProperty(propertyName.stringValue);
-                    if (FilterProperty(hasProperty, filter))
+                    if (!FilterProperty(hasProperty, filter)) continue;
+
+                    SerializedProperty texEnv = child.FindPropertyRelative("second");
+                    SerializedProperty texture = texEnv.FindPropertyRelative("m_Texture");
+                    SerializedProperty scale = texEnv.FindPropertyRelative("m_Scale");
+                    SerializedProperty offset = texEnv.FindPropertyRelative("m_Offset");
+
+                    Rect rect = EditorGUILayout.GetControlRect(true);
+                    Rect buttonRect = SplitDeleteButtonRect(ref rect);
+                    texEnv.isExpanded = EZEditorGUIUtility.FoldoutPropertyField(rect, texEnv.isExpanded, texture, new GUIContent(propertyName.stringValue));
+                    if (DeleteButton(buttonRect, material, property, i, hasProperty)) continue;
+
+                    if (texEnv.isExpanded)
                     {
-                        SerializedProperty texEnv = child.FindPropertyRelative("second");
-                        SerializedProperty texture = texEnv.FindPropertyRelative("m_Texture");
-                        SerializedProperty scale = texEnv.FindPropertyRelative("m_Scale");
-                        SerializedProperty offset = texEnv.FindPropertyRelative("m_Offset");
-
-                        Rect rect = EditorGUILayout.GetControlRect(true);
-                        Rect buttonRect = SplitDeleteButtonRect(ref rect);
-                        texEnv.isExpanded = EZEditorGUIUtility.FoldoutPropertyField(rect, texEnv.isExpanded, texture, new GUIContent(propertyName.stringValue));
-                        if (DeleteButton(buttonRect, material, property, i, hasProperty)) continue;
-
-                        if (texEnv.isExpanded)
+                        EditorGUIUtility.wideMode = true;
+                        using (new EditorGUI.IndentLevelScope())
                         {
-                            EditorGUIUtility.wideMode = true;
-                            EditorGUI.indentLevel++;
                             EditorGUILayout.PropertyField(scale);
                             EditorGUILayout.PropertyField(offset);
-                            EditorGUI.indentLevel--;
                         }
                     }
                 }
-                EditorGUI.indentLevel--;
-                EditorGUIUtility.labelWidth = labelWidth;
-                EditorGUIUtility.wideMode = wideMode;
             }
+            EditorGUIUtility.wideMode = wideMode;
         }
 
         public static void OptimizeProperties(Material material, SerializedProperty m_TexEnvs, SerializedProperty m_Floats, SerializedProperty m_Colors)
