@@ -25,6 +25,9 @@ Assets/StreamingAssets.meta
 Assets/Samples/
 Assets/Samples.meta
 
+# Local packages, each developed in its own repository
+Packages/ezhex1991.*/
+
 # Windows image file caches
 Thumbs.db
 ehthumbs.db
